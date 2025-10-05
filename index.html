@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Golf Scorekeeper ⛳️</title>
+<style>
+  :root{
+    --green:#1e7f3b;        /* fairway */
+    --green-2:#2ea34e;      /* brighter grass */
+    --dark:#0f3d20;         /* deep rough */
+    --sand:#e7d7a7;         /* bunker */
+    --sky:#bfe3ff;          /* sky */
+    --white:#ffffff;
+    --ink:#0f1a13;
+    --muted:#6b7a70;
+    --card: #f4fff7;
+    --flag:#ff2e2e;
+    --ball:#f7f9fb;
+    --gap:12px;
+    --radius:16px;
+    --shadow:0 6px 14px rgba(0,0,0,.12);
+  }
+
+  /* Subtle course backdrop */
+  body{
+    margin:0;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 50% -200px, var(--sky), transparent 60%),
+      radial-gradient(900px 500px at 120% 10%, #9fd98f33, transparent 60%),
+      linear-gradient(180deg, #e9ffe9 0%, #d6ffd6 40%, #c6f5c6 100%);
+    min-height:100svh;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+  }
+
+  header{
+    position:sticky; top:0; z-index:5;
+    display:flex; align-items:center; gap:8px; justify-content:space-between;
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
+    background:
+      radial-gradient(200% 100% at -30% 0%, var(--green-2) 0%, var(--green) 35%, #145e2d 100%);
+    color:var(--white);
+    box-shadow:0 3px 10px rgba(0,0,0,.18);
+  }
+  header h1{ font-size:1.15rem; margin:0; letter-spacing:.2px; display:flex; align-items:center; gap:8px; }
+  header h1 .flag{
+    position:relative; display:inline-block; width:18px; height:18px;
+    background: var(--sand); border-radius:50%;
+    box-shadow: inset 0 0 0 2px #d1c28e, 0 1px 2px rgba(0,0,0,.25);
+  }
+  header h1 .flag:before{
+    content:""; position:absolute; left:8px; bottom:18px; width:2px; height:18px; background: #1b1b1b;
+  }
+  header h1 .flag:after{
+    content:""; position:absolute; left:10px; bottom:26px; width:14px; height:8px; background: var(--flag); clip-path: polygon(0 0,100% 50%,0 100%);
+    filter: drop-shadow(0 1px 0 rgba(0,0,0,.2));
+  }
+
+  .icon-btn{
+    background: #ffffff1a; border:1px solid #ffffff44; color:var(--white);
+    padding:8px 10px; border-radius:999px; font-weight:600;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .icon-btn:active{ transform: translateY(1px); }
+
+  main{ padding:14px; display:grid; gap:var(--gap); max-width:820px; margin:0 auto; }
+
+  .card{
+    background: var(--card);
+    border:1px solid #d7f0df;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .section{ padding:14px; display:grid; gap:var(--gap); }
+
+  /* Setup */
+  #setup .add-row{ display:grid; grid-template-columns: 1fr auto; gap:10px; }
+  #setup input[type="text"]{
+    padding:14px 12px; border-radius:12px; border:1px solid #b7e3c3; font-size:16px; background:#fff;
+  }
+  #setup button.add{
+    padding:14px 16px; border-radius:12px; border:none; background:var(--green); color:#fff; font-weight:700;
+  }
+  #chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    display:flex; align-items:center; gap:8px; padding:8px 10px; background:#fff; border:1px solid #b7e3c3;
+    border-radius:999px; box-shadow: 0 2px 0 rgba(0,0,0,.04);
+  }
+  .chip .rm{
+    border:none; background:#00000008; padding:4px 8px; border-radius:999px; color:#b23; font-weight:800;
+  }
+  .tiny{ color:var(--muted); font-size:.9rem; }
+
+  /* Controls */
+  #controls .row{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .hole{
+    display:flex; align-items:center; gap:10px; background:#fff; padding:10px 12px; border-radius:12px; border:1px solid #b7e3c3;
+  }
+  .hole b{ font-size:1.05rem; }
+  select, .button{ padding:12px 14px; border-radius:12px; border:1px solid #b7e3c3; background:#fff; font-weight:600; }
+  .button.primary{ background: linear-gradient(180deg, #37c362, #1ea34f); color:#fff; border:none; }
+  .button.warn{ background:#ffe5e5; border-color:#ffbcbc; color:#9b2c2c; }
+  .button.ghost{ background:#ffffff; }
+
+  /* Score entry */
+  #entry .row{
+    display:grid; grid-template-columns: 1fr auto 84px auto; gap:10px; align-items:center;
+    background:#ffffff; padding:10px; border-radius:12px; border:1px solid #b7e3c3;
+  }
+  #entry .name{ font-weight:700; display:flex; align-items:center; gap:8px; }
+  .adj{ display:flex; gap:6px; }
+  .adj button{
+    width:42px; height:42px; border-radius:12px; border:1px solid #b7e3c3; background:#f7fff9; font-size:18px; font-weight:800;
+  }
+  .score-input{
+    width:84px; height:42px; text-align:center; border:1px solid #b7e3c3; border-radius:12px; font-size:18px; font-weight:800; background:#fff;
+  }
+
+  /* Leaderboard */
+  #board header{ display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px dashed #b7e3c3; }
+  #board .list{ padding:8px 14px 14px; display:grid; gap:8px; }
+  .rank{
+    display:grid; grid-template-columns: auto 1fr auto; gap:10px; align-items:center;
+    background:#fff; border:1px solid #cfead8; border-radius:12px; padding:10px;
+  }
+  .rank .pos{
+    width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:900;
+    background: radial-gradient(circle at 35% 35%, var(--ball) 0%, #eaf0f6 65%, #dfe7ef 100%);
+    border:1px solid #c9d5e0; box-shadow: inset 0 2px 0 #fff, 0 1px 2px rgba(0,0,0,.08);
+  }
+  .rank .who{ font-weight:800; display:flex; align-items:center; gap:6px; }
+  .rank .total{
+    font-weight:900; background:#eaffee; border:1px solid #bfe8c8; padding:6px 10px; border-radius:999px; min-width:52px; text-align:center;
+  }
+  .tags{ color:var(--muted); font-size:.85rem; display:flex; gap:10px; flex-wrap:wrap; }
+
+  /* Sticky save */
+  .save-bar{
+    position:sticky; bottom:0; z-index:4; margin:0 -14px -8px; padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);
+    background:linear-gradient(180deg, #eaffeecc, #e0ffe6 40%, #caffd7 100%);
+    border-top:1px solid #b7e3c3; display:grid; gap:8px;
+  }
+  .save-bar .button{ width:100%; font-size:1.05rem; padding:14px; }
+  .row-actions{ display:flex; gap:8px; }
+
+  /* Modal */
+  dialog{
+    border:none; border-radius:20px; padding:0; max-width:560px; width:94vw; box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+  dialog::backdrop{ background: rgba(0,0,0,.45); }
+  .modal{
+    background: #f6fff8; border:1px solid #cfead8; border-radius:20px; overflow:hidden;
+  }
+  .modal header{
+    background: linear-gradient(180deg, #2fb858, #1f9f49);
+    color:#fff; padding:16px 18px; display:flex; align-items:center; justify-content:space-between;
+    position:relative;
+  }
+  .modal header h2{ margin:0; font-size:1.1rem; }
+  .modal .content{ padding:16px; display:grid; gap:10px; }
+  .modal .content li{ margin:6px 0 6px 18px; }
+  .modal footer{ padding:14px 16px; display:flex; gap:10px; justify-content:flex-end; background:#f3fff5; border-top:1px dashed #cfead8; }
+
+  /* Desktop tweaks */
+  @media (min-width: 820px){
+    main{ grid-template-columns: 1fr 1fr; }
+    #setup{ grid-column: 1 / -1; }
+    #board{ grid-column: 2 / 3; grid-row: 2 / span 2; align-self:start; }
+    #entry{ grid-column: 1 / 2; }
+    #controls{ grid-column: 1 / 2; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span class="flag" aria-hidden="true"></span> Golf Scorekeeper ⛳️</h1>
+    <button id="helpBtn" class="icon-btn" aria-label="How to use">❔ Help</button>
+  </header>
+
+  <main>
+    <!-- Setup -->
+    <section id="setup" class="card section" aria-labelledby="setup-title">
+      <div class="row" style="justify-content:space-between; align-items:end;">
+        <div>
+          <h2 id="setup-title" style="margin:0 0 4px;">Players</h2>
+          <div class="tiny">Add names before starting. Removing locks after Hole 1.</div>
+        </div>
+        <div>
+          <label class="tiny" for="totalHoles">Total holes</label><br/>
+          <select id="totalHoles" title="Total holes">
+            <option value="9" selected>9</option>
+            <option value="12">12</option>
+            <option value="18">18</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="add-row">
+        <input id="nameInput" type="text" placeholder="Add player name…" inputmode="text" maxlength="18" />
+        <button class="add" id="addBtn">➕ Add</button>
+      </div>
+
+      <div id="chips" aria-live="polite"></div>
+    </section>
+
+    <!-- Controls -->
+    <section id="controls" class="card section" aria-labelledby="controls-title">
+      <div class="row">
+        <div class="hole">
+          <span aria-hidden="true">🏌️</span>
+          <b id="holeLabel">Hole 1</b>
+          <span class="tiny" id="ofLabel">of 9</span>
+        </div>
+        <div class="row-actions">
+          <button id="undoBtn" class="button ghost" title="Undo last hole" disabled>↩️ Undo</button>
+          <button id="resetBtn" class="button warn" title="Reset match">🗑️ Reset</button>
+        </div>
+      </div>
+      <div class="tiny">Tip: Enter scores then tap <b>Save Hole</b>. Low total wins. Leaderboard updates live. ⛳️</div>
+    </section>
+
+    <!-- Score Entry -->
+    <section id="entry" class="card section" aria-labelledby="entry-title">
+      <h2 id="entry-title" style="margin:0;">Enter hole scores</h2>
+      <div id="entryRows" class="col" style="display:grid; gap:10px;"></div>
+      <div class="save-bar">
+        <button id="saveHoleBtn" class="button primary">💾 Save Hole</button>
+      </div>
+    </section>
+
+    <!-- Leaderboard -->
+    <section id="board" class="card">
+      <header>
+        <div>
+          <div style="font-weight:800;">Leaderboard 🏆</div>
+          <div class="tags"><span id="holesDone">0</span> / <span id="holesTotal">9</span> holes</div>
+        </div>
+        <button id="extendBtn" class="button ghost" title="Add 1 hole">➕ Add hole</button>
+      </header>
+      <div class="list" id="boardList" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Help Modal -->
+  <dialog id="helpModal">
+    <div class="modal">
+      <header>
+        <h2>How to use ⛳️</h2>
+        <button id="closeHelp" class="icon-btn" style="background:#ffffff22;border-color:#ffffff55;">✖︎</button>
+      </header>
+      <div class="content">
+        <ul>
+          <li><b>Add players</b> first. Names can include emojis.</li>
+          <li>Choose <b>Total holes</b> (9, 12, or 18).</li>
+          <li>For each hole, <b>enter strokes</b> per player. Use ± for quick edits. Negative values allowed if your house rules use them.</li>
+          <li>Tap <b>Save Hole</b>. Leaderboard sorts low to high.</li>
+          <li>Use <b>Undo</b> to revert the last saved hole. <b>Reset</b> wipes the match.</li>
+          <li>Progress and scores auto-save to your device.</li>
+        </ul>
+        <div class="tiny">This is a scorekeeper for the <b>card game “Golf”</b>. Low total wins. Customize holes as needed.</div>
+      </div>
+      <footer>
+        <button id="gotIt" class="button primary">Tee off ⛳️</button>
+      </footer>
+    </div>
+  </dialog>
+
+<script>
+/* ---------- State ---------- */
+const LS_KEY = "golf_card_scorekeeper_v1";
+let state = {
+  players: [],                // [{id,name,emoji}]
+  holes: [],                  // [ { [playerId]: number } ]
+  currentHole: 1,
+  totalHoles: 9,
+};
+
+const emojis = ["⛳️","🏌️","🏌️‍♀️","🏌️‍♂️","🧢","🟢","🥏","🎯","🌤️","🏆"];
+
+/* ---------- DOM ---------- */
+const nameInput   = document.getElementById('nameInput');
+const addBtn      = document.getElementById('addBtn');
+const chips       = document.getElementById('chips');
+const totalHoles  = document.getElementById('totalHoles');
+
+const holeLabel   = document.getElementById('holeLabel');
+const ofLabel     = document.getElementById('ofLabel');
+const undoBtn     = document.getElementById('undoBtn');
+const resetBtn    = document.getElementById('resetBtn');
+const extendBtn   = document.getElementById('extendBtn');
+
+const entryRows   = document.getElementById('entryRows');
+const saveHoleBtn = document.getElementById('saveHoleBtn');
+
+const holesDone   = document.getElementById('holesDone');
+const holesTotal  = document.getElementById('holesTotal');
+const boardList   = document.getElementById('boardList');
+
+const helpBtn     = document.getElementById('helpBtn');
+const helpModal   = document.getElementById('helpModal');
+const closeHelp   = document.getElementById('closeHelp');
+const gotIt       = document.getElementById('gotIt');
+
+/* ---------- Utils ---------- */
+const uid = () => Math.random().toString(36).slice(2,9);
+const clampNumber = (v, min=-999, max=999) => Math.min(max, Math.max(min, v));
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ state = JSON.parse(raw); }
+  }catch(e){ /* ignore */ }
+}
+
+/* ---------- Rendering ---------- */
+function renderSetup(){
+  // chips
+  chips.innerHTML = '';
+  state.players.forEach(p=>{
+    const el = document.createElement('div');
+    el.className = 'chip';
+    el.innerHTML = `<span>${p.emoji || "⛳️"}</span><b>${escapeHtml(p.name)}</b>` +
+                   `<button class="rm" aria-label="Remove ${escapeHtml(p.name)}">×</button>`;
+    el.querySelector('.rm').onclick = ()=>{
+      if(state.holes.length>0){ alert('Cannot remove players after Hole 1 is saved.'); return; }
+      state.players = state.players.filter(x=>x.id!==p.id);
+      save(); renderAll();
+    };
+    chips.appendChild(el);
+  });
+  totalHoles.value = String(state.totalHoles);
+}
+
+function renderControls(){
+  holeLabel.textContent = `Hole ${state.currentHole}`;
+  ofLabel.textContent   = `of ${state.totalHoles}`;
+  undoBtn.disabled = state.holes.length===0;
+  holesDone.textContent = String(state.holes.length);
+  holesTotal.textContent= String(state.totalHoles);
+}
+
+function renderEntry(){
+  entryRows.innerHTML = '';
+  if(state.players.length===0){
+    entryRows.innerHTML = `<div class="tiny">Add players to start.</div>`;
+    saveHoleBtn.disabled = true;
+    return;
+  }
+  saveHoleBtn.disabled = false;
+
+  // Default inputs from last hole for speed? For card Golf, inputs vary. Leave blank = 0.
+  state.players.forEach(p=>{
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="name">${p.emoji || "⛳️"} <span>${escapeHtml(p.name)}</span></div>
+      <div class="adj">
+        <button type="button" class="minus" aria-label="Decrement">−</button>
+      </div>
+      <input class="score-input" inputmode="numeric" pattern="[-0-9]*" placeholder="0" value="">
+      <div class="adj">
+        <button type="button" class="plus" aria-label="Increment">+</button>
+      </div>
+    `;
+    const input = row.querySelector('.score-input');
+    const minus = row.querySelector('.minus');
+    const plus  = row.querySelector('.plus');
+
+    function get(){ const v = Number(input.value || 0); return Number.isFinite(v)? v:0; }
+    function set(v){ input.value = String(clampNumber(v)); }
+
+    minus.onclick = ()=> set(get()-1);
+    plus.onclick  = ()=> set(get()+1);
+    input.addEventListener('blur', ()=> set(get())); // normalize
+
+    entryRows.appendChild(row);
+  });
+}
+
+function renderBoard(){
+  // totals
+  const totals = {};
+  state.players.forEach(p=> totals[p.id]=0);
+  state.holes.forEach(hole=>{
+    Object.entries(hole).forEach(([pid,score])=>{
+      totals[pid] = (totals[pid]??0) + (Number(score)||0);
+    });
+  });
+
+  // ranking with ties
+  const rows = state.players.map(p=> ({...p, total: totals[p.id]||0}));
+  rows.sort((a,b)=> a.total-b.total);
+
+  boardList.innerHTML = '';
+  let lastTotal = null, lastRank = 0, idx = 0;
+  rows.forEach(r=>{
+    idx++;
+    let rank;
+    if(lastTotal===null){ rank = 1; }
+    else if(r.total===lastTotal){ rank = lastRank; }
+    else{ rank = idx; }
+    lastTotal = r.total; lastRank = rank;
+
+    const el = document.createElement('div');
+    el.className = 'rank';
+    el.innerHTML = `
+      <div class="pos" title="Rank">${rank}</div>
+      <div class="who">${r.emoji || "⛳️"} <span>${escapeHtml(r.name)}</span></div>
+      <div class="total" title="Total strokes">${r.total}</div>
+    `;
+    boardList.appendChild(el);
+  });
+}
+
+/* ---------- Actions ---------- */
+function addPlayer(nameRaw){
+  const name = nameRaw.trim();
+  if(!name) return;
+  if(state.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){
+    alert('Name already exists.'); return;
+  }
+  state.players.push({ id: uid(), name, emoji: sampleEmoji() });
+  save(); renderAll();
+}
+
+function saveHole(){
+  if(state.players.length===0){ return; }
+
+  // Collect inputs in order of players
+  const hole = {};
+  const rows = entryRows.querySelectorAll('.row');
+  let i=0, allEmpty=true;
+  for(const row of rows){
+    const p = state.players[i++];
+    const input = row.querySelector('.score-input');
+    let v = Number(input.value);
+    if(!Number.isFinite(v)) v = 0;
+    if(String(input.value).trim()==="") v = 0; // default to 0
+    if(v!==0) allEmpty=false;
+    hole[p.id] = clampNumber(v);
+  }
+  if(allEmpty && !confirm('All scores are 0. Save anyway?')){ return; }
+
+  state.holes.push(hole);
+  state.currentHole = state.holes.length + 1;
+  save();
+
+  // Clear inputs and re-render
+  renderControls();
+  renderEntry();
+  renderBoard();
+  // Lock roster after first hole
+  lockRosterIfStarted();
+}
+
+function undoHole(){
+  if(state.holes.length===0) return;
+  state.holes.pop();
+  state.currentHole = Math.max(1, state.holes.length+1);
+  save();
+  renderAll();
+}
+
+function resetAll(){
+  if(!confirm('Reset the entire match? This clears players and scores.')) return;
+  state = { players: [], holes: [], currentHole: 1, totalHoles: 9 };
+  save();
+  renderAll();
+}
+
+function extendOneHole(){
+  state.totalHoles += 1;
+  save(); renderAll();
+}
+
+function lockRosterIfStarted(){
+  const locked = state.holes.length>0;
+  // Disable input + add/remove when locked
+  nameInput.disabled = locked;
+  addBtn.disabled = locked;
+  chips.querySelectorAll('.rm').forEach(btn=> btn.disabled = locked);
+}
+
+/* ---------- Helpers ---------- */
+function sampleEmoji(){ return emojis[Math.floor(Math.random()*emojis.length)]; }
+function escapeHtml(s){ return s.replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+/* ---------- Events ---------- */
+addBtn.addEventListener('click', ()=>{ addPlayer(nameInput.value); nameInput.value=''; nameInput.focus(); });
+nameInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addPlayer(nameInput.value); nameInput.value=''; } });
+totalHoles.addEventListener('change', ()=>{ state.totalHoles = Number(totalHoles.value)||9; save(); renderAll(); });
+
+saveHoleBtn.addEventListener('click', saveHole);
+undoBtn.addEventListener('click', undoHole);
+resetBtn.addEventListener('click', resetAll);
+extendBtn.addEventListener('click', extendOneHole);
+
+helpBtn.addEventListener('click', ()=> helpModal.showModal());
+closeHelp.addEventListener('click', ()=> helpModal.close());
+gotIt.addEventListener('click', ()=>{ localStorage.setItem('golf_help_seen','1'); helpModal.close(); });
+
+/* ---------- Init ---------- */
+(function init(){
+  load();
+  renderAll();
+  // Show help once
+  if(!localStorage.getItem('golf_help_seen')){
+    setTimeout(()=> helpModal.showModal(), 150);
+  }
+})();
+
+function renderAll(){
+  renderSetup();
+  renderControls();
+  renderEntry();
+  renderBoard();
+  lockRosterIfStarted();
+}
+</script>
+</body>
+</html>
